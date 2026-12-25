@@ -110,7 +110,7 @@ fn main() {
 
             let raw_hwnd = main_window.hwnd()?.0 as isize;
             win32::window::apply_island_window_styles(raw_hwnd)?;
-            win32::window::position_and_resize_island(raw_hwnd, 500.0, 340.0)?;
+            win32::window::position_and_resize_island(raw_hwnd, 540.0, 370.0)?;
 
             app.global_shortcut().register(toggle_shortcut)?;
             setup_tray(app)?;
@@ -124,19 +124,33 @@ fn main() {
             win32::window::spawn_cursor_hit_tester(app.handle().clone());
             win32::fullscreen::spawn_fullscreen_watcher(app.handle().clone());
             services::clipboard::spawn_clipboard_watcher(app.handle().clone());
+            services::telemetry::spawn_telemetry_watcher(app.handle().clone());
 
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::set_click_through,
             commands::resize_island,
+            commands::focus_island,
             commands::hide_island,
             commands::get_active_ports,
             commands::kill_process,
+            commands::open_localhost_url,
             commands::get_clipboard_text,
             commands::set_clipboard_text,
             commands::pick_screen_color,
+            commands::pick_color_on_click,
+            commands::convert_image,
+            commands::read_dropped_text_file,
+            commands::set_keep_awake,
+            commands::get_hosts_entries,
+            commands::save_hosts_entries,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running DevIsland");
+        .build(tauri::generate_context!())
+        .expect("error while building DevIsland")
+        .run(|_app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                win32::power::reset_keep_awake();
+            }
+        });
 }

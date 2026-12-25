@@ -13,7 +13,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, IsWindow,
     SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST,
     SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WS_EX_APPWINDOW,
-    WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
 
 use super::fullscreen::is_fullscreen_active;
@@ -52,7 +52,7 @@ pub fn capture_previous_foreground() {
 }
 
 /// Applies WS_EX_TOOLWINDOW (hiding from taskbar & Alt-Tab), WS_EX_LAYERED,
-/// and enforces HWND_TOPMOST on the DevIsland window.
+/// WS_EX_NOACTIVATE (Smart Focus Protection), and enforces HWND_TOPMOST.
 pub fn apply_island_window_styles(raw_hwnd: isize) -> Result<(), String> {
     register_island_hwnd(raw_hwnd);
     let hwnd = to_hwnd(raw_hwnd);
@@ -62,6 +62,7 @@ pub fn apply_island_window_styles(raw_hwnd: isize) -> Result<(), String> {
         let new_style = (current_style & !(WS_EX_APPWINDOW.0 as isize))
             | (WS_EX_TOOLWINDOW.0 as isize)
             | (WS_EX_LAYERED.0 as isize)
+            | (WS_EX_NOACTIVATE.0 as isize)
             | (WS_EX_TRANSPARENT.0 as isize);
 
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, new_style);
@@ -248,9 +249,61 @@ pub fn spawn_cursor_hit_tester(app: AppHandle) {
     });
 }
 
-/// Restores focus to the previously active external foreground window and enables click-through.
+/// Captures the external foreground window, clears WS_EX_NOACTIVATE & WS_EX_TRANSPARENT,
+/// and focuses the island when entering the expanded workspace.
+pub fn focus_island(raw_hwnd: isize) -> Result<(), String> {
+    capture_previous_foreground();
+    let hwnd = to_hwnd(raw_hwnd);
+
+    unsafe {
+        let current_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let new_style = current_style
+            & !(WS_EX_NOACTIVATE.0 as isize)
+            & !(WS_EX_TRANSPARENT.0 as isize);
+
+        if new_style != current_style {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, new_style);
+            SetWindowPos(
+                hwnd,
+                HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            )
+            .map_err(|e| format!("Failed to prepare island focus style: {e}"))?;
+        }
+
+        let _ = SetForegroundWindow(hwnd);
+    }
+
+    Ok(())
+}
+
+/// Re-applies WS_EX_NOACTIVATE, updates click-through, and restores focus to the
+/// previously active external foreground window.
 pub fn hide_island(raw_hwnd: isize) -> Result<(), String> {
-    set_click_through(raw_hwnd, true)?;
+    let hwnd = to_hwnd(raw_hwnd);
+    unsafe {
+        let current_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let new_style = current_style | (WS_EX_NOACTIVATE.0 as isize);
+        if new_style != current_style {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, new_style);
+            let _ = SetWindowPos(
+                hwnd,
+                HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+        }
+    }
+
+    let cursor_inside = CURSOR_INSIDE_PILL.load(Ordering::SeqCst);
+    set_click_through(raw_hwnd, !cursor_inside)?;
 
     let prev = PREVIOUS_FOREGROUND_HWND.swap(0, Ordering::SeqCst);
     if prev != 0 && prev != raw_hwnd {

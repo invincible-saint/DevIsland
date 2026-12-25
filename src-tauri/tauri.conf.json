@@ -15,8 +15,8 @@
       {
         "label": "main",
         "title": "DevIsland",
-        "width": 500,
-        "height": 340,
+        "width": 540,
+        "height": 370,
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,
@@ -26,7 +26,8 @@
         "minimizable": false,
         "shadow": false,
         "focus": false,
-        "visible": true
+        "visible": true,
+        "dragDropEnabled": true
       }
     ],
     "security": {

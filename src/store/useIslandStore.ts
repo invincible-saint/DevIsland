@@ -3,10 +3,19 @@ import type {
   ClipboardChangedPayload,
   ClipboardDetectedPayload,
   ClipboardHistoryKind,
+  TelemetryUpdate,
 } from "../lib/tauri";
 
 export type IslandMode = "dormant" | "alert" | "dock" | "expanded";
-export type ActiveTool = "clipboard" | "ports" | "scratchpad" | "color" | "settings";
+export type ActiveTool =
+  | "clipboard"
+  | "ports"
+  | "scratchpad"
+  | "color"
+  | "stats"
+  | "media"
+  | "hosts"
+  | "settings";
 
 export interface ClipboardHistoryItem {
   id: string;
@@ -17,17 +26,43 @@ export interface ClipboardHistoryItem {
   pinned: boolean;
 }
 
+export interface DroppedPayload {
+  kind: "json" | "base64";
+  text: string;
+  filename?: string;
+}
+
+export type DroppedMediaPayload =
+  | { kind: "image"; path: string }
+  | { kind: "svg"; text: string; filename?: string };
+
 export interface IslandState {
   mode: IslandMode;
   activeTool: ActiveTool;
   isFullscreen: boolean;
   clipboardAlert: ClipboardDetectedPayload | null;
   clipboardHistory: ClipboardHistoryItem[];
+  droppedPayload: DroppedPayload | null;
+  droppedMedia: DroppedMediaPayload | null;
   activePortCount: number | null;
+  isPickingColor: boolean;
+  telemetry: TelemetryUpdate | null;
+  showTelemetryTicker: boolean;
+  keepAwake: boolean;
 }
 
 const HISTORY_STORAGE_KEY = "devisland.clipboardHistory";
+const TICKER_STORAGE_KEY = "devisland.showTelemetryTicker";
 const MAX_HISTORY_ITEMS = 50;
+
+function loadTickerPref(): boolean {
+  try {
+    const raw = localStorage.getItem(TICKER_STORAGE_KEY);
+    return raw === null ? true : raw === "true";
+  } catch {
+    return true;
+  }
+}
 
 function loadHistory(): ClipboardHistoryItem[] {
   try {
@@ -67,7 +102,13 @@ const initialState: IslandState = {
   isFullscreen: false,
   clipboardAlert: null,
   clipboardHistory: loadHistory(),
+  droppedPayload: null,
+  droppedMedia: null,
   activePortCount: null,
+  isPickingColor: false,
+  telemetry: null,
+  showTelemetryTicker: loadTickerPref(),
+  keepAwake: false,
 };
 
 let state: IslandState = initialState;
@@ -187,6 +228,32 @@ export const islandStore = {
     });
   },
 
+  openDroppedPayload: (droppedPayload: DroppedPayload): void => {
+    setState({
+      mode: "expanded",
+      activeTool: "clipboard",
+      clipboardAlert: null,
+      droppedPayload,
+    });
+  },
+
+  clearDroppedPayload: (): void => {
+    setState({ droppedPayload: null });
+  },
+
+  openDroppedMedia: (droppedMedia: DroppedMediaPayload): void => {
+    setState({
+      mode: "expanded",
+      activeTool: "media",
+      clipboardAlert: null,
+      droppedMedia,
+    });
+  },
+
+  clearDroppedMedia: (): void => {
+    setState({ droppedMedia: null });
+  },
+
   setFullscreen: (isFullscreen: boolean): void => {
     setState((prev) => ({
       ...prev,
@@ -197,6 +264,27 @@ export const islandStore = {
 
   setActivePortCount: (activePortCount: number | null): void => {
     setState({ activePortCount });
+  },
+
+  setPickingColor: (isPickingColor: boolean): void => {
+    setState({ isPickingColor });
+  },
+
+  setTelemetry: (telemetry: TelemetryUpdate): void => {
+    setState({ telemetry });
+  },
+
+  setShowTelemetryTicker: (showTelemetryTicker: boolean): void => {
+    try {
+      localStorage.setItem(TICKER_STORAGE_KEY, String(showTelemetryTicker));
+    } catch {
+      // Ignore storage errors
+    }
+    setState({ showTelemetryTicker });
+  },
+
+  setKeepAwakeState: (keepAwake: boolean): void => {
+    setState({ keepAwake });
   },
 };
 

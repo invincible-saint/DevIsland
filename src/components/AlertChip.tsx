@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Braces, KeyRound, Binary, X } from "lucide-react";
+import { Binary, Braces, CalendarClock, Clock, KeyRound, Link2, X } from "lucide-react";
 import type { ClipboardDetectedPayload, ClipboardKind } from "../lib/tauri";
 
 interface AlertChipProps {
@@ -29,6 +29,24 @@ const KIND_META: Record<
     cta: "Decode B64",
     badgeClass: "bg-sky-500/20 text-sky-300 border-sky-400/30",
     icon: Binary,
+  },
+  timestamp: {
+    badge: "TS",
+    cta: "Convert Time",
+    badgeClass: "bg-violet-500/20 text-violet-300 border-violet-400/30",
+    icon: Clock,
+  },
+  url: {
+    badge: "URL",
+    cta: "Parse Query",
+    badgeClass: "bg-cyan-500/20 text-cyan-300 border-cyan-400/30",
+    icon: Link2,
+  },
+  cron: {
+    badge: "CRON",
+    cta: "Explain Cron",
+    badgeClass: "bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/30",
+    icon: CalendarClock,
   },
 };
 

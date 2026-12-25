@@ -4,18 +4,23 @@ import { listen } from "@tauri-apps/api/event";
 import { AlertChip } from "./components/AlertChip";
 import { IslandShell } from "./components/IslandShell";
 import {
+  focusIsland,
   getActivePorts,
   hideIsland,
   onClipboardChanged,
   onClipboardDetected,
   onFullscreenChanged,
+  onTelemetryUpdate,
   onToggleHotkey,
   setClickThrough,
 } from "./lib/tauri";
 import { ClipboardTool } from "./modules/ClipboardTool";
 import { ColorPickerTool } from "./modules/ColorPickerTool";
+import { HostsTool } from "./modules/HostsTool";
+import { MediaConverterTool } from "./modules/MediaConverterTool";
 import { PortKillerTool } from "./modules/PortKillerTool";
 import { ScratchpadTool } from "./modules/ScratchpadTool";
+import { SystemStatsTool } from "./modules/SystemStatsTool";
 import { islandStore, useIslandStore, type ActiveTool } from "./store/useIslandStore";
 
 function SettingsPanel(): React.JSX.Element {
@@ -109,7 +114,7 @@ export default function App(): React.JSX.Element {
             void setClickThrough(true).catch(() => {});
             void hideIsland().catch(() => {});
           } else {
-            void setClickThrough(false).catch(() => {});
+            void focusIsland().catch(() => {});
             islandStore.toggleExpanded();
           }
         });
@@ -129,6 +134,11 @@ export default function App(): React.JSX.Element {
           islandStore.setFullscreen(isFullscreen);
         });
         if (active) unlisteners.push(uFs);
+
+        const uTelemetry = await onTelemetryUpdate((payload) => {
+          islandStore.setTelemetry(payload);
+        });
+        if (active) unlisteners.push(uTelemetry);
 
         const uSettings = await listen("island://open-settings", () => {
           void setClickThrough(false).catch(() => {});
@@ -172,6 +182,12 @@ export default function App(): React.JSX.Element {
         return <ScratchpadTool />;
       case "color":
         return <ColorPickerTool />;
+      case "stats":
+        return <SystemStatsTool />;
+      case "media":
+        return <MediaConverterTool />;
+      case "hosts":
+        return <HostsTool />;
       case "settings":
         return <SettingsPanel />;
     }
